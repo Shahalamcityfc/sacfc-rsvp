@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- v1.1.1 — buang inputmode="numeric" pada input kod pengurusan; keypad nombor sahaja keluar di phone sedangkan kod ada huruf (SACFC2027) -->
 <!-- v1.1.0 — paparan ibu bapa dikurangkan kepada borang + resit pengesahan sendiri sahaja; ringkasan kehadiran, senarai pengesahan dan semua butiran kini tersembunyi di dalam Mod Pengurusan -->
 <!-- v1.0.0 — Borang Pengesahan Kehadiran (RSVP) Mesyuarat Tahunan Ibu Bapa Akademi SACFC 2027, 9 Jan 2027 di KRU Cafe Aneka Walk. Firebase Firestore (koleksi sacfcRsvp2027), kiraan automatik dewasa/kanak-kanak, senarai ringkas untuk ibu bapa, mod pengurusan berkod untuk butiran penuh + kemaskini + padam + CSV -->
 <title>Pengesahan Kehadiran — Mesyuarat Tahunan Ibu Bapa Akademi SACFC 2027</title>
@@ -246,7 +247,7 @@
     <div id="adminArea"><button id="adminBtn" class="tiny" type="button">Mod pengurusan</button></div>
     <div id="adminPanel" class="hide">
       <div class="adminbar" id="adminBar">
-        <input type="password" id="adminCode" placeholder="Kod pengurusan" inputmode="numeric">
+        <input type="password" id="adminCode" placeholder="Kod pengurusan" autocomplete="off">
         <button id="adminUnlock" type="button">Buka</button>
       </div>
     </div>
