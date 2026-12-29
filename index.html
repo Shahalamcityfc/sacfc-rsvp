@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- v1.0.0 — Borang Pengesahan Kehadiran (RSVP) Mesyuarat Tahunan Ibu Bapa Akademi SACFC 2027, 9 Jan 2027 di KRU Cafe Aneka Walk. Firebase Firestore (koleksi sacfcRsvp2027), kiraan automatik dewasa/kanak-kanak, senarai ringkas untuk ibu bapa, mod pengurusan berkod untuk butiran penuh + kemaskini + padam + CSV -->
+<title>Pengesahan Kehadiran — Mesyuarat Tahunan Ibu Bapa Akademi SACFC 2027</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --maroon: #800000;
+    --maroon-dark: #5C0000;
+    --maroon-deeper: #2E0000;
+    --gold: #FFA700;
+    --gold-light: #FFBE33;
+    --off-white: #F5F0E8;
+    --black: #0D0D0D;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--off-white); color: var(--black); padding: 14px; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+
+  header { text-align: center; padding: 22px 16px; border-radius: 14px; color: #fff;
+    background: linear-gradient(140deg, var(--maroon) 0%, var(--maroon-deeper) 100%); margin-bottom: 14px; }
+  header .club { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold-light); font-weight: 700; }
+  header h1 { font-size: 21px; margin: 8px 0 4px; line-height: 1.3; }
+  header .sub { font-size: 13px; color: #e7cfd8; }
+
+  .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.07); margin-bottom: 14px; }
+
+  .details div { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f0ece4; font-size: 14.5px; }
+  .details div:last-child { border-bottom: none; }
+  .details .k { min-width: 96px; font-weight: 700; color: var(--maroon); }
+  .details .v { flex: 1; }
+  .details a { color: var(--maroon); }
+
+  .countdown { text-align: center; background: #fff8e6; border: 1px solid var(--gold); border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 13px; color: #7a5200; font-weight: 700; }
+  .countdown.late { background: #fdecea; border-color: #e8a09a; color: #b71c1c; }
+
+  label { display: block; font-weight: 700; font-size: 14px; margin: 16px 0 6px; }
+  .card > label:first-child { margin-top: 0; }
+  .req { color: var(--maroon); }
+  input[type=text], input[type=tel], select, textarea {
+    width: 100%; padding: 12px; font-size: 15px; border: 1px solid #ccc; border-radius: 9px;
+    background: #fff; -webkit-appearance: none; appearance: none; font-family: inherit;
+  }
+  select { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" stroke="%23666" stroke-width="2" fill="none"/></svg>'); background-repeat: no-repeat; background-position: right 12px center; padding-right: 34px; }
+  textarea { resize: vertical; min-height: 68px; }
+  .hint { font-size: 12px; color: #8a8a8a; margin-top: 5px; line-height: 1.4; }
+
+  .radios { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .radio { position: relative; display: block; }
+  .radio input { position: absolute; opacity: 0; }
+  .radio span { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 10px;
+    font-size: 14px; font-weight: 700; border: 2px solid #d8d2c6; border-radius: 10px; background: #faf8f4; cursor: pointer; user-select: none; }
+  .radio input:checked + span { border-color: var(--maroon); background: var(--maroon); color: #fff; }
+  .radio.no input:checked + span { border-color: #b71c1c; background: #b71c1c; }
+
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button { width: 46px; height: 46px; padding: 0; margin: 0; font-size: 22px; line-height: 1; border-radius: 10px;
+    background: #fff; color: var(--maroon); border: 2px solid var(--maroon); flex: none; }
+  .stepper .val { flex: 1; text-align: center; font-size: 22px; font-weight: 700; background: #faf8f4; border: 2px solid #d8d2c6;
+    border-radius: 10px; height: 46px; line-height: 42px; }
+
+  button { width: 100%; padding: 15px; font-size: 16px; font-weight: 700; border: none; border-radius: 10px;
+    background: var(--maroon); color: #fff; cursor: pointer; margin-top: 14px; font-family: inherit; }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.done { background: #1a7f37; }
+  button.secondary { background: #fff; color: var(--maroon); border: 2px solid var(--maroon); }
+  button.gold { background: var(--gold); color: var(--maroon-deeper); }
+
+  .hide { display: none; }
+
+  #editBanner { display: none; background: #fff8e6; border: 1px solid var(--gold); border-radius: 9px; padding: 10px 12px;
+    margin-bottom: 14px; font-size: 13px; font-weight: 700; color: #7a5200; align-items: center; justify-content: space-between; gap: 10px; }
+  #editBanner.open { display: flex; }
+  #editBanner button { width: auto; margin: 0; padding: 6px 12px; font-size: 12px; background: #fff; color: #666; border: 1px solid #ccc; }
+
+  .title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--maroon); margin-bottom: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+  .stat { background: #faf8f4; border: 1px solid #ece5d8; border-radius: 10px; padding: 11px; text-align: center; }
+  .stat .n { font-size: 24px; font-weight: 800; color: var(--maroon); line-height: 1.1; }
+  .stat .l { font-size: 11.5px; color: #7a7a7a; margin-top: 3px; }
+  .stat.gold .n { color: #b26a00; }
+  .stat.green .n { color: #1a7f37; }
+
+  .pill { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+  .pill.ya { background: #e6f4ea; color: #1a7f37; }
+  .pill.tidak { background: #fdecea; color: #b71c1c; }
+  .pill.wait { background: #fff8e1; color: #b26a00; }
+  .badge { display: inline-block; background: var(--maroon); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 13px; margin-left: 6px; vertical-align: middle; }
+  .empty { color: #999; font-size: 14px; font-style: italic; padding: 10px 0; }
+
+  .entry { border-bottom: 1px solid #f0ece4; padding: 12px 0; position: relative; }
+  .entry:last-child { border-bottom: none; }
+  .entry .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding-right: 66px; }
+  .entry .nm { font-weight: 700; font-size: 14.5px; }
+  .entry .num { color: var(--maroon); }
+  .entry .meta { font-size: 12.5px; color: #6b6b6b; margin-top: 4px; line-height: 1.55; }
+  .entry .full { margin-top: 8px; background: #faf8f4; border-radius: 8px; padding: 9px 11px; font-size: 12.5px; color: #444; line-height: 1.6; }
+  .entry .full b { color: var(--maroon); }
+  .act { position: absolute; top: 12px; right: 0; width: 30px; height: 30px; border: none; border-radius: 7px;
+    margin: 0; padding: 0; font-size: 14px; cursor: pointer; line-height: 1; }
+  .act.del { right: 0; background: #fdecea; color: #b71c1c; }
+  .act.edit { right: 34px; background: #fff8e6; color: #b26a00; }
+
+  #preview { white-space: pre-wrap; font-family: "Courier New", monospace; font-size: 13.5px; background: #faf8f4;
+    border: 1px dashed #d8c9a8; border-radius: 9px; padding: 13px; color: #444; line-height: 1.6; }
+
+  .note { font-size: 12px; color: #7a7a7a; line-height: 1.55; margin-top: 10px; }
+  .adminbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .adminbar input { flex: 1; padding: 11px 12px; font-size: 14px; border: 1px solid #ccc; border-radius: 9px; }
+  .adminbar button { width: auto; margin: 0; padding: 11px 16px; font-size: 14px; }
+  footer { text-align: center; font-size: 11.5px; color: #9a9a9a; padding: 18px 10px 8px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="club">Shah Alam City Football Club</div>
+    <h1>Mesyuarat Tahunan Ibu Bapa<br>Akademi SACFC 2027</h1>
+    <div class="sub">Sahkan kehadiran anda di sini</div>
+  </header>
+
+  <div class="card details">
+    <div><span class="k">Tarikh</span><span class="v">9 Januari 2027 (Sabtu)</span></div>
+    <div><span class="k">Masa</span><span class="v">9.00 pagi – 1.00 tengah hari</span></div>
+    <div><span class="k">Tempat</span><span class="v">KRU Cafe, Aneka Walk — <a href="https://www.instagram.com/krucafe.my" target="_blank" rel="noopener">lihat lokasi</a></span></div>
+    <div><span class="k">Pakaian</span><span class="v">Shah Alam City FC</span></div>
+    <div class="countdown" id="countdown"></div>
+  </div>
+
+  <div class="card">
+    <div class="title">Borang Pengesahan Kehadiran</div>
+    <div id="editBanner"><span id="editBannerText"></span><button id="editCancelBtn" type="button">Batal</button></div>
+
+    <label for="parentName">Nama Ibu Bapa / Penjaga <span class="req">*</span></label>
+    <input type="text" id="parentName" placeholder="Cth: Ahmad Faizal bin Rahman" autocomplete="name">
+
+    <label for="phone">Nombor WhatsApp <span class="req">*</span></label>
+    <input type="tel" id="phone" placeholder="Cth: 012-3456789" autocomplete="tel" inputmode="tel">
+    <div class="hint">Nombor ini hanya untuk urusan pengurusan dan tidak dipaparkan kepada ibu bapa lain.</div>
+
+    <label for="playerName">Nama Pemain <span class="req">*</span></label>
+    <input type="text" id="playerName" placeholder="Cth: Emir Fayyadh">
+
+    <label for="category">Kategori / Kumpulan</label>
+    <select id="category">
+      <option value="">— Pilih kategori —</option>
+      <option>U8</option>
+      <option>U10</option>
+      <option>U12</option>
+      <option>U14</option>
+      <option>U16</option>
+      <option>U12 Puteri</option>
+      <option>U16 Puteri</option>
+      <option>Elit / AT</option>
+    </select>
+
+    <label>Kehadiran <span class="req">*</span></label>
+    <div class="radios">
+      <label class="radio"><input type="radio" name="attending" value="YA"><span>Ya, kami hadir</span></label>
+      <label class="radio no"><input type="radio" name="attending" value="TIDAK"><span>Maaf, tidak dapat hadir</span></label>
+    </div>
+
+    <div id="attendBlock" class="hide">
+      <label>Jumlah dewasa yang hadir</label>
+      <div class="stepper">
+        <button type="button" data-step="adults" data-dir="-1">−</button>
+        <div class="val" id="adultsVal">1</div>
+        <button type="button" data-step="adults" data-dir="1">+</button>
+      </div>
+
+      <label>Pemain turut hadir?</label>
+      <div class="radios">
+        <label class="radio"><input type="radio" name="playerComing" value="YA" checked><span>Ya</span></label>
+        <label class="radio no"><input type="radio" name="playerComing" value="TIDAK"><span>Tidak</span></label>
+      </div>
+
+      <label>Bilangan anak lain yang dibawa</label>
+      <div class="stepper">
+        <button type="button" data-step="otherKids" data-dir="-1">−</button>
+        <div class="val" id="otherKidsVal">0</div>
+        <button type="button" data-step="otherKids" data-dir="1">+</button>
+      </div>
+
+      <label for="otherKidsNames">Nama &amp; umur anak lain (pilihan)</label>
+      <input type="text" id="otherKidsNames" placeholder="Cth: Aisyah (7 tahun), Iman (4 tahun)">
+
+      <label>Perlu kerusi bayi / kerusi tambahan?</label>
+      <div class="radios">
+        <label class="radio"><input type="radio" name="babyChair" value="YA"><span>Ya, perlu</span></label>
+        <label class="radio no"><input type="radio" name="babyChair" value="TIDAK" checked><span>Tidak perlu</span></label>
+      </div>
+
+      <label for="diet">Alahan makanan / diet khusus (pilihan)</label>
+      <input type="text" id="diet" placeholder="Cth: alahan seafood, vegetarian">
+      <div class="hint">Maklumat ini membantu pihak kafe menyediakan jamuan yang sesuai.</div>
+    </div>
+
+    <label for="questions">Soalan atau cadangan untuk sesi perbincangan (pilihan)</label>
+    <textarea id="questions" placeholder="Cth: cadangan penambahan sesi latihan, pertanyaan tentang yuran musim 2027, maklum balas tentang kejohanan"></textarea>
+    <div class="hint">Walaupun anda tidak dapat hadir, soalan anda tetap akan dibentang dan dibincangkan dalam mesyuarat.</div>
+
+    <button id="submitBtn">📨 Hantar Pengesahan</button>
+    <button id="copyBtn" class="secondary">📋 Salin Maklumat Saya</button>
+  </div>
+
+  <div class="card">
+    <div class="title">Semakan — maklumat anda</div>
+    <div id="preview"></div>
+    <div class="note">Nama, kehadiran dan jumlah kehadiran akan kelihatan dalam senarai di bawah sebagai rujukan bersama. Nombor telefon, alahan makanan dan soalan anda hanya kelihatan kepada pihak pengurusan.</div>
+  </div>
+
+  <div class="card">
+    <div class="title">Ringkasan Kehadiran</div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="sTotal">0</div><div class="l">keluarga sudah mengesahkan</div></div>
+      <div class="stat green"><div class="n" id="sYes">0</div><div class="l">keluarga hadir</div></div>
+      <div class="stat"><div class="n" id="sAdults">0</div><div class="l">jumlah dewasa</div></div>
+      <div class="stat gold"><div class="n" id="sKids">0</div><div class="l">jumlah kanak-kanak</div></div>
+      <div class="stat gold"><div class="n" id="sChair">0</div><div class="l">kerusi bayi diperlukan</div></div>
+      <div class="stat"><div class="n" id="sQ">0</div><div class="l">soalan / cadangan diterima</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="title">Senarai Pengesahan <span class="badge" id="count">0</span> <span class="pill wait" id="sync">menyambung…</span></div>
+    <div id="list"><div class="empty">Menyambung…</div></div>
+
+    <div id="adminArea">
+      <button id="adminBtn" class="gold">🔒 Mod Pengurusan</button>
+    </div>
+
+    <div id="adminPanel" class="hide">
+      <div class="adminbar" id="adminBar">
+        <input type="password" id="adminCode" placeholder="Kod pengurusan" inputmode="numeric">
+        <button id="adminUnlock" type="button">Buka</button>
+      </div>
+      <button id="copyAllBtn" class="secondary hide">📤 Salin Semua (untuk pengurusan)</button>
+      <button id="csvBtn" class="secondary hide">📊 Muat Turun CSV (untuk kafe)</button>
+      <button id="adminLock" class="secondary hide">🔒 Tutup Mod Pengurusan</button>
+    </div>
+  </div>
+
+  <footer>
+    Shah Alam City Football Club · Akademi SACFC<br>
+    Sekiranya borang ini tidak dapat dihantar, sila salin maklumat anda dan hantar ke group WhatsApp.
+  </footer>
+</div>
+
+<script>
+const ADMIN_CODE = "SACFC2027";
+const DEADLINE = new Date("2027-01-04T00:00:00+08:00");
+const EVENT_DATE = new Date("2027-01-09T09:00:00+08:00");
+const DRAFT_KEY = "sacfcRsvp2027Draft";
+
+const $ = id => document.getElementById(id);
+const FIELDS = ["parentName","phone","playerName","category","otherKidsNames","diet","questions"];
+let counts = { adults: 1, otherKids: 0 };
+let entries = [];
+let syncLive = false;
+let editingId = null;
+let adminMode = sessionStorage.getItem("sacfcAdmin") === "1";
+
+/* ---------- countdown ---------- */
+function tickCountdown() {
+  const el = $("countdown");
+  const now = new Date();
+  if (now > EVENT_DATE) { el.textContent = "Mesyuarat telah berlangsung. Terima kasih."; el.className = "countdown late"; return; }
+  const target = now > DEADLINE ? EVENT_DATE : DEADLINE;
+  const label = now > DEADLINE ? "hari mesyuarat" : "tutup pengesahan (4 Jan 2027)";
+  const d = Math.floor((target - now) / 86400000);
+  const h = Math.floor((target - now) % 86400000 / 3600000);
+  const m = Math.floor((target - now) % 3600000 / 60000);
+  el.textContent = "⏳ " + d + " hari " + h + " jam " + m + " min sebelum " + label;
+  el.className = "countdown" + (now > DEADLINE ? " late" : "");
+}
+tickCountdown();
+setInterval(tickCountdown, 30000);
+
+/* ---------- form helpers ---------- */
+const radio = name => (document.querySelector('input[name="' + name + '"]:checked') || {}).value || "";
+function setRadio(name, value) {
+  document.querySelectorAll('input[name="' + name + '"]').forEach(r => { r.checked = (r.value === value); });
+}
+function attending() { return radio("attending"); }
+
+function toggleAttend() {
+  $("attendBlock").classList.toggle("hide", attending() !== "YA");
+  render();
+  saveDraft();
+}
+document.querySelectorAll('input[name="attending"]').forEach(r => r.addEventListener("change", toggleAttend));
+
+document.querySelectorAll("[data-step]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.step;
+    const min = key === "adults" ? 1 : 0;
+    counts[key] = Math.max(min, Math.min(20, counts[key] + Number(btn.dataset.dir)));
+    $(key + "Val").textContent = counts[key];
+    render();
+    saveDraft();
+  });
+});
+
+function collect() {
+  const a = attending();
+  return {
+    parentName: $("parentName").value.trim(),
+    phone: $("phone").value.trim(),
+    playerName: $("playerName").value.trim(),
+    category: $("category").value,
+    attending: a,
+    adults: a === "YA" ? counts.adults : 0,
+    playerComing: a === "YA" ? radio("playerComing") : "",
+    otherKids: a === "YA" ? counts.otherKids : 0,
+    otherKidsNames: $("otherKidsNames").value.trim(),
+    babyChair: a === "YA" ? radio("babyChair") : "",
+    diet: $("diet").value.trim(),
+    questions: $("questions").value.trim(),
+  };
+}
+
+function kidsOf(d) { return (d.playerComing === "YA" ? 1 : 0) + (Number(d.otherKids) || 0); }
+
+function buildText(d) {
+  const L = ["Nama ibu bapa/penjaga: " + (d.parentName || "______"),
+             "Nombor WhatsApp: " + (d.phone || "______"),
+             "Nama pemain: " + (d.playerName || "______"),
+             "Kategori: " + (d.category || "______"),
+             "Kehadiran: " + (d.attending || "______")];
+  if (d.attending === "YA") {
+    L.push("Jumlah dewasa: " + d.adults);
+    L.push("Pemain turut hadir: " + d.playerComing);
+    L.push("Bilangan anak lain: " + d.otherKids);
+    if (d.otherKidsNames) L.push("Nama anak lain: " + d.otherKidsNames);
+    L.push("Kerusi bayi: " + d.babyChair);
+    if (d.diet) L.push("Alahan/diet: " + d.diet);
+    L.push("Jumlah keseluruhan: " + (d.adults + kidsOf(d)) + " orang (" + d.adults + " dewasa, " + kidsOf(d) + " kanak-kanak)");
+  }
+  if (d.questions) L.push("Soalan/cadangan: " + d.questions);
+  return L.join("\n");
+}
+
+function render() { $("preview").textContent = buildText(collect()); }
+
+FIELDS.forEach(id => $(id).addEventListener("input", () => { render(); saveDraft(); }));
+document.querySelectorAll('input[name="playerComing"], input[name="babyChair"]').forEach(r =>
+  r.addEventListener("change", () => { render(); saveDraft(); }));
+
+/* ---------- draft autosave ---------- */
+function saveDraft() {
+  if (editingId) return;
+  const d = collect();
+  d._counts = counts;
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+}
+function loadDraft() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { return; }
+  if (!d) return;
+  FIELDS.forEach(id => { if (d[id]) $(id).value = d[id]; });
+  if (d.attending) setRadio("attending", d.attending);
+  if (d.playerComing) setRadio("playerComing", d.playerComing);
+  if (d.babyChair) setRadio("babyChair", d.babyChair);
+  if (d._counts) {
+    counts.adults = Math.max(1, d._counts.adults || 1);
+    counts.otherKids = Math.max(0, d._counts.otherKids || 0);
+    $("adultsVal").textContent = counts.adults;
+    $("otherKidsVal").textContent = counts.otherKids;
+  }
+  toggleAttend();
+}
+
+/* ---------- firebase ---------- */
+firebase.initializeApp({
+  apiKey: "AIzaSyBHnS8LDfEpB68cktxMhwCNUuBcI8VXtaQ",
+  authDomain: "ofl-league-tracker.firebaseapp.com",
+  projectId: "ofl-league-tracker",
+  storageBucket: "ofl-league-tracker.firebasestorage.app",
+  messagingSenderId: "854506865712",
+  appId: "1:854506865712:web:b3a2139620a57e91bb19f5",
+});
+const db = firebase.firestore();
+const col = db.collection("sacfcRsvp2027");
+
+function setSync(state) {
+  const el = $("sync");
+  el.className = "pill " + (state === "live" ? "ya" : state === "off" ? "tidak" : "wait");
+  el.textContent = state === "live" ? "tersambung" : state === "off" ? "luar talian" : "menyambung…";
+}
+
+function renderStats() {
+  const yes = entries.filter(e => e.attending === "YA");
+  $("sTotal").textContent = entries.length;
+  $("sYes").textContent = yes.length;
+  $("sAdults").textContent = yes.reduce((s, e) => s + (Number(e.adults) || 0), 0);
+  $("sKids").textContent = yes.reduce((s, e) => s + kidsOf(e), 0);
+  $("sChair").textContent = yes.filter(e => e.babyChair === "YA").length;
+  $("sQ").textContent = entries.filter(e => (e.questions || "").trim()).length;
+}
+
+function renderList() {
+  $("count").textContent = entries.length;
+  const box = $("list");
+  box.innerHTML = "";
+  if (!entries.length) { box.innerHTML = '<div class="empty">Belum ada pengesahan. Jadilah yang pertama.</div>'; return; }
+  entries.forEach((e, i) => {
+    const div = document.createElement("div");
+    div.className = "entry";
+
+    const top = document.createElement("div");
+    top.className = "top";
+    const left = document.createElement("div");
+    const nm = document.createElement("div");
+    nm.className = "nm";
+    nm.appendChild(Object.assign(document.createElement("span"), { className: "num", textContent: (i + 1) + ". " }));
+    nm.appendChild(document.createTextNode(e.parentName || "(tanpa nama)"));
+    left.appendChild(nm);
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const bits = [];
+    if (e.playerName) bits.push("Pemain: " + e.playerName + (e.category ? " (" + e.category + ")" : ""));
+    if (e.attending === "YA") bits.push(e.adults + " dewasa" + (kidsOf(e) ? " + " + kidsOf(e) + " kanak-kanak" : ""));
+    meta.textContent = bits.join(" · ");
+    left.appendChild(meta);
+    const pill = document.createElement("span");
+    pill.className = "pill " + (e.attending === "YA" ? "ya" : "tidak");
+    pill.textContent = e.attending === "YA" ? "HADIR" : "TIDAK HADIR";
+    top.appendChild(left);
+    top.appendChild(pill);
+    div.appendChild(top);
+
+    if (adminMode) {
+      const full = document.createElement("div");
+      full.className = "full";
+      const rows = [["WhatsApp", e.phone], ["Kerusi bayi", e.attending === "YA" ? e.babyChair : "—"],
+                    ["Nama anak lain", e.otherKidsNames], ["Alahan/diet", e.diet], ["Soalan/cadangan", e.questions]];
+      rows.forEach(([k, v]) => {
+        if (!v) return;
+        const p = document.createElement("div");
+        const b = document.createElement("b");
+        b.textContent = k + ": ";
+        p.appendChild(b);
+        p.appendChild(document.createTextNode(v));
+        full.appendChild(p);
+      });
+      if (!full.children.length) full.textContent = "Tiada maklumat tambahan.";
+      div.appendChild(full);
+
+      const ed = document.createElement("button");
+      ed.className = "act edit"; ed.title = "Kemaskini"; ed.textContent = "✎";
+      ed.addEventListener("click", () => startEdit(e, i + 1));
+      const del = document.createElement("button");
+      del.className = "act del"; del.title = "Padam"; del.textContent = "✕";
+      del.addEventListener("click", async () => {
+        if (!confirm("Padam pengesahan #" + (i + 1) + " — " + (e.parentName || "") + "?")) return;
+        try { await col.doc(e.id).delete(); } catch (err) { alert("Gagal padam: " + err.message); }
+      });
+      div.appendChild(ed);
+      div.appendChild(del);
+    }
+
+    box.appendChild(div);
+  });
+}
+
+col.orderBy("createdAt").onSnapshot(snap => {
+  syncLive = true;
+  setSync("live");
+  entries = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  renderStats();
+  renderList();
+}, err => {
+  syncLive = false;
+  setSync("off");
+  $("list").innerHTML = '<div class="empty">Sambungan tidak tersedia (' + err.code + '). Sila tekan "Salin Maklumat Saya" dan hantar ke group WhatsApp.</div>';
+});
+
+/* ---------- edit (pengurusan sahaja) ---------- */
+function startEdit(e, num) {
+  editingId = e.id;
+  FIELDS.forEach(id => { $(id).value = e[id] || ""; });
+  setRadio("attending", e.attending || "");
+  setRadio("playerComing", e.playerComing || "YA");
+  setRadio("babyChair", e.babyChair || "TIDAK");
+  counts.adults = Math.max(1, Number(e.adults) || 1);
+  counts.otherKids = Math.max(0, Number(e.otherKids) || 0);
+  $("adultsVal").textContent = counts.adults;
+  $("otherKidsVal").textContent = counts.otherKids;
+  toggleAttend();
+  $("submitBtn").textContent = "💾 Kemaskini Pengesahan #" + num;
+  $("editBannerText").textContent = "Mengemaskini #" + num + " — " + (e.parentName || "");
+  $("editBanner").classList.add("open");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function exitEdit() {
+  editingId = null;
+  $("submitBtn").textContent = "📨 Hantar Pengesahan";
+  $("editBanner").classList.remove("open");
+  resetForm();
+}
+$("editCancelBtn").addEventListener("click", exitEdit);
+
+function resetForm() {
+  FIELDS.forEach(id => { $(id).value = ""; });
+  setRadio("attending", "");
+  setRadio("playerComing", "YA");
+  setRadio("babyChair", "TIDAK");
+  $("category").selectedIndex = 0;
+  counts = { adults: 1, otherKids: 0 };
+  $("adultsVal").textContent = "1";
+  $("otherKidsVal").textContent = "0";
+  toggleAttend();
+  localStorage.removeItem(DRAFT_KEY);
+}
+
+/* ---------- copy ---------- */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+}
+function flash(btn, msg) {
+  const old = btn.textContent;
+  btn.textContent = msg;
+  btn.classList.add("done");
+  setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 2600);
+}
+
+/* ---------- submit ---------- */
+$("submitBtn").addEventListener("click", async () => {
+  const d = collect();
+  if (!d.parentName) { alert("Sila isi nama ibu bapa / penjaga."); return; }
+  if (!d.phone) { alert("Sila isi nombor WhatsApp."); return; }
+  if (!d.playerName) { alert("Sila isi nama pemain."); return; }
+  if (!d.attending) { alert("Sila pilih kehadiran: hadir atau tidak dapat hadir."); return; }
+  if (!syncLive) { alert("Sambungan luar talian — sila tekan \"Salin Maklumat Saya\" dan hantar ke group WhatsApp."); return; }
+
+  const btn = $("submitBtn");
+  btn.disabled = true;
+  try {
+    if (editingId) {
+      await col.doc(editingId).update(Object.assign({}, d, { text: buildText(d) }));
+      exitEdit();
+      flash(btn, "✅ Berjaya dikemaskini!");
+    } else {
+      await col.add(Object.assign({}, d, {
+        text: buildText(d),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      }));
+      resetForm();
+      flash(btn, "✅ Terima kasih! Pengesahan dihantar.");
+    }
+  } catch (e) {
+    alert("Gagal menghantar: " + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  await copyText(buildText(collect()));
+  flash($("copyBtn"), "✅ Disalin! Tampal ke group WhatsApp");
+});
+
+/* ---------- mod pengurusan ---------- */
+function applyAdmin() {
+  $("adminBtn").classList.toggle("hide", adminMode);
+  $("adminPanel").classList.toggle("hide", !adminMode && sessionStorage.getItem("sacfcAdminPanel") !== "1");
+  $("adminBar").classList.toggle("hide", adminMode);
+  ["copyAllBtn","csvBtn","adminLock"].forEach(id => $(id).classList.toggle("hide", !adminMode));
+  if (adminMode) $("adminPanel").classList.remove("hide");
+  renderList();
+}
+$("adminBtn").addEventListener("click", () => {
+  sessionStorage.setItem("sacfcAdminPanel", "1");
+  $("adminPanel").classList.remove("hide");
+  $("adminBtn").classList.add("hide");
+  $("adminCode").focus();
+});
+$("adminUnlock").addEventListener("click", () => {
+  if ($("adminCode").value.trim() !== ADMIN_CODE) { alert("Kod pengurusan salah."); return; }
+  adminMode = true;
+  sessionStorage.setItem("sacfcAdmin", "1");
+  $("adminCode").value = "";
+  applyAdmin();
+});
+$("adminCode").addEventListener("keydown", e => { if (e.key === "Enter") $("adminUnlock").click(); });
+$("adminLock").addEventListener("click", () => {
+  adminMode = false;
+  sessionStorage.removeItem("sacfcAdmin");
+  applyAdmin();
+});
+
+$("copyAllBtn").addEventListener("click", async () => {
+  if (!entries.length) { alert("Belum ada pengesahan."); return; }
+  const all = entries.map((e, i) => (i + 1) + ". " + buildText(e).split("\n").join("\n   ")).join("\n\n");
+  await copyText(all);
+  flash($("copyAllBtn"), "✅ Disalin " + entries.length + " pengesahan!");
+});
+
+$("csvBtn").addEventListener("click", () => {
+  if (!entries.length) { alert("Belum ada pengesahan."); return; }
+  const head = ["No","Nama Ibu Bapa","WhatsApp","Nama Pemain","Kategori","Kehadiran","Dewasa","Pemain Hadir","Anak Lain","Nama Anak Lain","Kerusi Bayi","Alahan/Diet","Soalan/Cadangan","Jumlah Keseluruhan"];
+  const esc = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const rows = entries.map((e, i) => [i + 1, e.parentName, e.phone, e.playerName, e.category, e.attending,
+    e.adults || 0, e.playerComing || "", e.otherKids || 0, e.otherKidsNames, e.babyChair || "",
+    e.diet, e.questions, e.attending === "YA" ? (Number(e.adults) || 0) + kidsOf(e) : 0].map(esc).join(","));
+  const blob = new Blob(["\uFEFF" + head.map(esc).join(",") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "rsvp-mesyuarat-sacfc-2027.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* ---------- init ---------- */
+loadDraft();
+toggleAttend();
+applyAdmin();
+</script>
+</body>
+</html>
