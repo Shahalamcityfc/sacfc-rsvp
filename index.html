@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- v1.1.0 — paparan ibu bapa dikurangkan kepada borang + resit pengesahan sendiri sahaja; ringkasan kehadiran, senarai pengesahan dan semua butiran kini tersembunyi di dalam Mod Pengurusan -->
 <!-- v1.0.0 — Borang Pengesahan Kehadiran (RSVP) Mesyuarat Tahunan Ibu Bapa Akademi SACFC 2027, 9 Jan 2027 di KRU Cafe Aneka Walk. Firebase Firestore (koleksi sacfcRsvp2027), kiraan automatik dewasa/kanak-kanak, senarai ringkas untuk ibu bapa, mod pengurusan berkod untuk butiran penuh + kemaskini + padam + CSV -->
 <title>Pengesahan Kehadiran — Mesyuarat Tahunan Ibu Bapa Akademi SACFC 2027</title>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -70,6 +71,9 @@
   button.done { background: #1a7f37; }
   button.secondary { background: #fff; color: var(--maroon); border: 2px solid var(--maroon); }
   button.gold { background: var(--gold); color: var(--maroon-deeper); }
+  button.tiny { width: auto; display: inline-block; background: none; border: none; color: #9a9a9a; font-size: 12px;
+    font-weight: 600; padding: 4px 0; margin: 0; text-decoration: underline; }
+  .center { text-align: center; }
 
   .hide { display: none; }
 
@@ -106,8 +110,8 @@
   .act.del { right: 0; background: #fdecea; color: #b71c1c; }
   .act.edit { right: 34px; background: #fff8e6; color: #b26a00; }
 
-  #preview { white-space: pre-wrap; font-family: "Courier New", monospace; font-size: 13.5px; background: #faf8f4;
-    border: 1px dashed #d8c9a8; border-radius: 9px; padding: 13px; color: #444; line-height: 1.6; }
+  #receipt { white-space: pre-wrap; font-family: "Courier New", monospace; font-size: 13.5px; background: #f2f8f3;
+    border: 1px solid #bfe0c6; border-radius: 9px; padding: 13px; color: #2f5237; line-height: 1.6; }
 
   .note { font-size: 12px; color: #7a7a7a; line-height: 1.55; margin-top: 10px; }
   .adminbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
@@ -133,7 +137,7 @@
     <div class="countdown" id="countdown"></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="formCard">
     <div class="title">Borang Pengesahan Kehadiran</div>
     <div id="editBanner"><span id="editBannerText"></span><button id="editCancelBtn" type="button">Batal</button></div>
 
@@ -207,14 +211,16 @@
 
     <button id="submitBtn">📨 Hantar Pengesahan</button>
     <button id="copyBtn" class="secondary">📋 Salin Maklumat Saya</button>
+    <div class="note">Maklumat yang anda hantar hanya kelihatan kepada pihak pengurusan kelab.</div>
   </div>
 
-  <div class="card">
-    <div class="title">Semakan — maklumat anda</div>
-    <div id="preview"></div>
-    <div class="note">Nama, kehadiran dan jumlah kehadiran akan kelihatan dalam senarai di bawah sebagai rujukan bersama. Nombor telefon, alahan makanan dan soalan anda hanya kelihatan kepada pihak pengurusan.</div>
+  <div class="card hide" id="receiptCard">
+    <div class="title">Pengesahan diterima</div>
+    <div id="receipt"></div>
+    <div class="note">Tangkap skrin atau simpan maklumat di atas sebagai rujukan anda. Terima kasih atas pengesahan anda.</div>
   </div>
 
+  <div id="adminOnly" class="hide">
   <div class="card">
     <div class="title">Ringkasan Kehadiran</div>
     <div class="stats">
@@ -230,19 +236,19 @@
   <div class="card">
     <div class="title">Senarai Pengesahan <span class="badge" id="count">0</span> <span class="pill wait" id="sync">menyambung…</span></div>
     <div id="list"><div class="empty">Menyambung…</div></div>
+    <button id="copyAllBtn" class="secondary">📤 Salin Semua (untuk pengurusan)</button>
+    <button id="csvBtn" class="secondary">📊 Muat Turun CSV (untuk kafe)</button>
+    <button id="adminLock" class="secondary">🔒 Tutup Mod Pengurusan</button>
+  </div>
+  </div>
 
-    <div id="adminArea">
-      <button id="adminBtn" class="gold">🔒 Mod Pengurusan</button>
-    </div>
-
+  <div class="card center" id="adminCard">
+    <div id="adminArea"><button id="adminBtn" class="tiny" type="button">Mod pengurusan</button></div>
     <div id="adminPanel" class="hide">
       <div class="adminbar" id="adminBar">
         <input type="password" id="adminCode" placeholder="Kod pengurusan" inputmode="numeric">
         <button id="adminUnlock" type="button">Buka</button>
       </div>
-      <button id="copyAllBtn" class="secondary hide">📤 Salin Semua (untuk pengurusan)</button>
-      <button id="csvBtn" class="secondary hide">📊 Muat Turun CSV (untuk kafe)</button>
-      <button id="adminLock" class="secondary hide">🔒 Tutup Mod Pengurusan</button>
     </div>
   </div>
 
@@ -291,7 +297,6 @@ function attending() { return radio("attending"); }
 
 function toggleAttend() {
   $("attendBlock").classList.toggle("hide", attending() !== "YA");
-  render();
   saveDraft();
 }
 document.querySelectorAll('input[name="attending"]').forEach(r => r.addEventListener("change", toggleAttend));
@@ -302,7 +307,6 @@ document.querySelectorAll("[data-step]").forEach(btn => {
     const min = key === "adults" ? 1 : 0;
     counts[key] = Math.max(min, Math.min(20, counts[key] + Number(btn.dataset.dir)));
     $(key + "Val").textContent = counts[key];
-    render();
     saveDraft();
   });
 });
@@ -346,11 +350,9 @@ function buildText(d) {
   return L.join("\n");
 }
 
-function render() { $("preview").textContent = buildText(collect()); }
-
-FIELDS.forEach(id => $(id).addEventListener("input", () => { render(); saveDraft(); }));
+FIELDS.forEach(id => $(id).addEventListener("input", saveDraft));
 document.querySelectorAll('input[name="playerComing"], input[name="babyChair"]').forEach(r =>
-  r.addEventListener("change", () => { render(); saveDraft(); }));
+  r.addEventListener("change", saveDraft));
 
 /* ---------- draft autosave ---------- */
 function saveDraft() {
@@ -435,7 +437,7 @@ function renderList() {
     top.appendChild(pill);
     div.appendChild(top);
 
-    if (adminMode) {
+    {
       const full = document.createElement("div");
       full.className = "full";
       const rows = [["WhatsApp", e.phone], ["Kerusi bayi", e.attending === "YA" ? e.babyChair : "—"],
@@ -557,8 +559,11 @@ $("submitBtn").addEventListener("click", async () => {
         text: buildText(d),
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       }));
+      $("receipt").textContent = buildText(d);
+      $("receiptCard").classList.remove("hide");
       resetForm();
       flash(btn, "✅ Terima kasih! Pengesahan dihantar.");
+      $("receiptCard").scrollIntoView({ behavior: "smooth", block: "center" });
     }
   } catch (e) {
     alert("Gagal menghantar: " + e.message);
@@ -574,11 +579,10 @@ $("copyBtn").addEventListener("click", async () => {
 
 /* ---------- mod pengurusan ---------- */
 function applyAdmin() {
+  $("adminOnly").classList.toggle("hide", !adminMode);
   $("adminBtn").classList.toggle("hide", adminMode);
-  $("adminPanel").classList.toggle("hide", !adminMode && sessionStorage.getItem("sacfcAdminPanel") !== "1");
   $("adminBar").classList.toggle("hide", adminMode);
-  ["copyAllBtn","csvBtn","adminLock"].forEach(id => $(id).classList.toggle("hide", !adminMode));
-  if (adminMode) $("adminPanel").classList.remove("hide");
+  $("adminPanel").classList.toggle("hide", adminMode || sessionStorage.getItem("sacfcAdminPanel") !== "1");
   renderList();
 }
 $("adminBtn").addEventListener("click", () => {
@@ -624,6 +628,8 @@ $("csvBtn").addEventListener("click", () => {
 });
 
 /* ---------- init ---------- */
+["input","change","click"].forEach(ev =>
+  $("formCard").addEventListener(ev, () => $("receiptCard").classList.add("hide")));
 loadDraft();
 toggleAttend();
 applyAdmin();
